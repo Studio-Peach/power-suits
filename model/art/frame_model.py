@@ -150,6 +150,12 @@ def steve_skin():
     """Vanilla's default Steve skin (the slim build: Alex's), read from the Minecraft jar the build already unpacked (run ./gradlew build once).
     Its hat / jacket / pants layers are empty, so only the base boxes are modelled (an overlay would clip the frame)."""
     jars = sorted(glob.glob(os.path.join(HERE, '..', '..', 'build', 'moddev', 'artifacts', 'minecraft-patched-*.jar')))
+    if not jars:
+        tex_path = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'power_suits', 'textures', 'entity',
+                                'power_frame' + ('_slim' if BUILD == 'slim' else '') + '.png')
+        if os.path.exists(tex_path):
+            rows = unpng(open(tex_path, 'rb').read())
+            return [r[:64] for r in rows[:64]]
     assert jars, 'no Minecraft jar in build/moddev/artifacts: run ./gradlew build first'
     with zipfile.ZipFile(jars[-1]) as z:
         return unpng(z.read(STEVE_PNG))
@@ -416,8 +422,8 @@ def _helmet_suit(visor='painted'):
 #   0.25 inside their walls, 0.25 round him), from 0.1 px under his torso's bottom up 0.1 px into the waist (at 17
 #   its top would lie in the leg tops' plane).
 ARMOR_BOX = {'helmet': ((-4.5, 25.5, -4.5), (4.5, 34.5, 4.5)),
-             'chest': ((-CHEST_X, 20, -TZ), (CHEST_X, 26, TZ)),
-             'waist': ((-TX, 15, -TZ + 0.5), (TX, 20, TZ - 0.5)),
+             'chest': ((-CHEST_X + 0.04, 20, -TZ), (CHEST_X - 0.04, 25.96, TZ)),
+             'waist': ((-TX, 15.04, -TZ + 0.5), (TX, 20, TZ - 0.5)),
              'pauldron': ((4.75 + ARM_OUT, PAULDRON - FY, -2.5 - PLATE_FB), (8.75 + ARM_OUT + PLATE_OUT, 27, 2.5 + PLATE_FB)),
              'arm': ((3.75 + ARM_OUT, 10, -2.5), (8.75 + ARM_OUT, 26.1, 2.5)),
              'leg': ((-0.25 + LEG_OUT, 0, -2.5), (4.75 + LEG_OUT, 17, 2.5)),   # raw (legs)
@@ -431,9 +437,9 @@ WAIST_STEPS = [((-(CHEST_X + TX) / 2, 18, -2.75), ((CHEST_X + TX) / 2, 20, 2.75)
 # the flat pauldron (arm coordinates, as ARMOR_BOX['pauldron']): from its old inner edge to 0.5 past the arm outside,
 # 0.5 front and back, from PAULDRON up to 0.5 over the arm's top
 PAULDRON_DECAL = ((4.75 + ARM_OUT, PAULDRON - FY, -3), (9.25 + ARM_OUT, 26.5, 3))
-ARMOR_BOX['waist'] = ((-TX, 15, -TZ + 0.5), (TX, 18, TZ - 0.5))
+ARMOR_BOX['waist'] = ((-TX, 15.04, -TZ + 0.5), (TX, 18, TZ - 0.5))
 if ARMOR_FORM == 'flat':   # the waist up to the chest and as deep as it, the step band painted on its top 2 px
-    ARMOR_BOX['waist'] = ((-TX, 15, -TZ), (TX, 20, TZ))
+    ARMOR_BOX['waist'] = ((-TX, 15.04, -TZ), (TX, 20, TZ))
 def _dims(box): return [round(box[1][k] - box[0][k]) for k in range(3)]   # its art's texels (one per px, ~)
 
 def _legrows(face): return face[:1] + [r for r in face[1:] for _ in range(2)]   # the half-px top row once, the rest twice
@@ -621,8 +627,10 @@ if ARMOR != 'none':
         if ARMOR == 'game':
             import frame_copper_art as cu
             _cu_torso = dict(cu.torso_boxes(CHEST_X, TZ, COPPER_TORSO))
-            ARMOR_BOX['cu_chest'] = _cu_torso['chest']
-            ARMOR_BOX['cu_waist'] = _cu_torso['waist']
+            _cc = _cu_torso['chest']
+            _cw_box = _cu_torso['waist']
+            ARMOR_BOX['cu_chest'] = ((_cc[0][0] + 0.04, _cc[0][1], _cc[0][2]), (_cc[1][0] - 0.04, _cc[1][1] - 0.04, _cc[1][2]))
+            ARMOR_BOX['cu_waist'] = ((_cw_box[0][0], _cw_box[0][1] + 0.04, _cw_box[0][2]), _cw_box[1])
             SHELLS.update({
                 'cu_chest_armor': dict(faces=cu.chest(_cw, _d, round((CHEST_X - 4) * 2), _dims(ARMOR_BOX['cu_chest'])[1], COPPER_TORSO)),
                 'cu_waist_armor': dict(faces=cu.waist(*_dims(ARMOR_BOX['cu_waist'])[::2], _dims(ARMOR_BOX['cu_waist'])[1], COPPER_TORSO)),
@@ -1021,6 +1029,23 @@ if FRAME_LOOK != 'current':
         SHELLS['leg_outer'] = dict(faces=CHASSIS['leg_outer'], compact=True)
     else:
         SHELLS['shoulder_plate'] = dict(faces=CHASSIS['shoulder_plate'], compact=True)
+    if CHASSIS.get('boot_shell') is not None:
+        SHELLS['boot_shell'] = dict(faces=CHASSIS['boot_shell'], compact=True)
+        if CHASSIS.get('boot_outer') is not None:
+            SHELLS['boot_outer'] = dict(faces=CHASSIS['boot_outer'], compact=True)
+        ARMOR_BOX['leg'] = ((-0.25 + LEG_OUT, 4, -2.5), (4.75 + LEG_OUT, 17, 2.5))
+        for _lk in ('leg_armor', 'cu_leg_armor'):
+            if _lk in SHELLS:
+                _sp = SHELLS[_lk]
+                _faces = {f: list(_sp['cage'][f]) for f in ('north', 'east', 'south', 'west')}
+                _faces['up'] = _sp['up']
+                _faces['down'] = [['.'] * 5 for _ in range(5)]
+                SHELLS[_lk] = dict(faces=_faces, compact=True)
+        for _wk in ('waist_armor', 'cu_waist_armor'):
+            if _wk in SHELLS and 'faces' in SHELLS[_wk]:
+                _u = SHELLS[_wk]['faces']['up']
+                SHELLS[_wk]['faces']['up'] = [['.' for _ in r] for r in _u]
+                SHELLS[_wk]['compact'] = True
     if CHASSIS.get('gauntlet_outer') is not None:
         SHELLS['gauntlet_outer'] = dict(faces=CHASSIS['gauntlet_outer'], compact=True)
         # Share the universal 2x dark-slate inner hand across iron & copper hand-arm armour pieces too!
@@ -1077,8 +1102,12 @@ SHELL_AT.update(belt_shell=(128, 32), chest_shell=(128, 80), abdomen_shell=(128,
 if CHASSIS is not None:
     TH = max(TH, 384)
     for _ck in ('chest_shell', 'abdomen_shell', 'chest_inner', 'abdomen_inner', 'belt_shell',
-                'arm_shell', 'arm_socket_shell', 'leg_shell', 'shoulder_plate', 'arm_outer', 'leg_outer', 'gauntlet_outer'):
+                'arm_shell', 'arm_socket_shell', 'leg_shell', 'shoulder_plate', 'arm_outer', 'leg_outer', 'gauntlet_outer',
+                'boot_shell', 'boot_outer'):
         if _ck in SHELLS: SHELL_AT[_ck] = None
+    if CHASSIS.get('boot_shell') is not None:
+        for _lk in ('leg_armor', 'cu_leg_armor'):
+            if _lk in SHELLS: SHELL_AT[_lk] = None
     if CHASSIS.get('gauntlet_outer') is not None:
         for _ak in ('arm_armor', 'cu_arm_armor'):
             if _ak in SHELLS: SHELL_AT[_ak] = None
@@ -1300,7 +1329,7 @@ steve(pilot, 'st_head', (-4, 26, -4), (4, 34, 4), STEVE['head'])
 
 # ---------- torso: an exoskeleton, not a ribcage: load-bearing members from the belt up to the shoulders, no hoops
 # (its art: _torso()).
-hollow(torso, 'r', 'chest_shell', 'fr_chest_shell', (-CHEST_X, 20, -TZ), (CHEST_X, 26, TZ))
+hollow(torso, 'r', 'chest_shell', 'fr_chest_shell', (-CHEST_X + 0.04, 20, -TZ), (CHEST_X - 0.04, 25.96, TZ))
 hollow(torso, 'r', 'abdomen_shell', 'fr_abdomen_shell', (-TX, 15, -TZ), (TX, 20, TZ))
 if CHASSIS is not None:
     hollow(torso, 'r', 'chest_inner', 'fr_chest_inner', (-CHEST_X + 0.5, 20, -TZ + 0.5), (CHEST_X - 0.5, 26, TZ - 0.5))
@@ -1324,7 +1353,14 @@ for side in ('r', 'l'):
     # foot's bottom; the cage is in line with it, from the sole (y 4) up. It turns with the leg, so the sole tilts with
     # the splay (outer edge 0.1 px up at 2 deg). It stops at y 15.5, 0.5 px under the belt: its top band's outer end
     # rises as the leg splays.
-    hollow(leg, side, 'leg_shell', f'fr_leg_shell_{side}', (-0.25 + LEG_OUT, 0, -2.5), (4.75 + LEG_OUT, 15.5, 2.5), raw=True)
+    if CHASSIS is not None and CHASSIS.get('boot_shell') is not None:
+        hollow(leg, side, 'boot_shell', f'fr_boot_{side}', (-0.25 + LEG_OUT, 0, -2.5), (4.75 + LEG_OUT, 4, 2.5), raw=True)
+        if CHASSIS.get('boot_outer') is not None:
+            hollow(leg, side, 'boot_outer', f'fr_boot_outer_{side}',
+                   (-0.25 + LEG_OUT, 0.0, -2.5 - DECAL), (4.75 + LEG_OUT + DECAL, 4.0, 2.5 + DECAL), raw=True)
+        hollow(leg, side, 'leg_shell', f'fr_leg_shell_{side}', (-0.25 + LEG_OUT, 4, -2.5), (4.75 + LEG_OUT, 15.5, 2.5), raw=True)
+    else:
+        hollow(leg, side, 'leg_shell', f'fr_leg_shell_{side}', (-0.25 + LEG_OUT, 0, -2.5), (4.75 + LEG_OUT, 15.5, 2.5), raw=True)
     if CHASSIS is not None and CHASSIS['layered_limbs']:
         hollow(leg, side, 'leg_outer', f'fr_leg_outer_{side}',
                (-0.25 + LEG_OUT, 4, -2.5 - DECAL), (4.75 + LEG_OUT + DECAL, 15.5, 2.5 + DECAL), raw=True)
@@ -1344,8 +1380,9 @@ for side in ('r', 'l'):
     if hand_arm:
         hollow(arm, side, 'arm_shell', f'fr_arm_shell_{side}', (3.75 + ARM_OUT, 10, -2.5), (8.75 + ARM_OUT, 26, 2.5))
         if CHASSIS is not None and CHASSIS.get('gauntlet_outer') is not None:
+            _gy0, _gy1 = (10.0, 14.0) if len(CHASSIS['gauntlet_outer']['east']) == 8 else (11.0, 15.5)
             hollow(arm, side, 'gauntlet_outer', f'fr_gauntlet_outer_{side}',
-                   (3.25 + ARM_OUT, 11, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, 15.5, 2.5 + DECAL))
+                   (3.25 + ARM_OUT, _gy0, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, _gy1, 2.5 + DECAL))
     if side in SOCKET_ARMS:
         hollow(arm, side, 'arm_socket_shell', f'fr_arm_socket_shell_{side}' if ARMOR == 'game' else f'fr_arm_shell_{side}',
                (3.75 + ARM_OUT, ARM_SOCKET_Y, -2.5), (8.75 + ARM_OUT, 26, 2.5))
@@ -1748,8 +1785,9 @@ if ARMOR != 'none':
             _armor(f'{nm}_arm', side, 'arm_socket' if sock else 'arm', f'ar_arm{variant}_{side}', variant=variant)
             if not sock and CHASSIS is not None and CHASSIS.get('gauntlet_outer') is not None:
                 _ga = next(x for x in groups if x['name'] == f'armor_{nm}_arm{variant}')
+                _gy0, _gy1 = (10.0, 14.0) if len(CHASSIS['gauntlet_outer']['east']) == 8 else (11.0, 15.5)
                 _ge = hollow(_ga, side, 'gauntlet_outer', f'ar_gauntlet_outer_{side}',
-                             (3.25 + ARM_OUT, 11, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, 15.5, 2.5 + DECAL))
+                             (3.25 + ARM_OUT, _gy0, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, _gy1, 2.5 + DECAL))
                 _ge['_armor'] = 'addon'
             if ARMOR != 'copper':
                 if ARMOR_FORM == 'solid': _armor(f'{nm}_arm', side, 'pauldron', f'ar_pauldron{variant}_{side}', addon=True, variant=variant)
@@ -1775,8 +1813,9 @@ if ARMOR != 'none':
                        box=ARMOR_BOX['arm_socket' if sock else 'arm'], variant=variant, prefix='copper')
                 if not sock and CHASSIS is not None and CHASSIS.get('gauntlet_outer') is not None:
                     _gc = next(x for x in groups if x['name'] == f'copper_{nm}_arm{variant}')
+                    _gy0, _gy1 = (10.0, 14.0) if len(CHASSIS['gauntlet_outer']['east']) == 8 else (11.0, 15.5)
                     _ge = hollow(_gc, side, 'gauntlet_outer', f'cu_gauntlet_outer_{side}',
-                                 (3.25 + ARM_OUT, 11, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, 15.5, 2.5 + DECAL))
+                                 (3.25 + ARM_OUT, _gy0, -2.5 - DECAL), (8.75 + ARM_OUT + DECAL, _gy1, 2.5 + DECAL))
                     _ge['_armor'] = 'addon'
             _armor(f'{nm}_leg', side, 'cu_leg', f'cu_leg_{side}', box=ARMOR_BOX['leg'], raw=True, prefix='copper')
 
@@ -1799,6 +1838,9 @@ if ENGINE_BOX:
         for _k, _b in (('rc_', 'star_core'), ('rd_', 'star_orbit')):
             if any(k.startswith(_k) for k in ENGINE_BOX): fronts[_k] = group(_b, star_art.BONE_ORIGIN[_b], star)
     for k, box in ENGINE_BOX.items():
+        # Separate engine back housings from the torso's z=+TZ plane by 0.04 px so double-sided NoCull rendering never Z-fights
+        if abs(box[0][2] - TZ) < 1e-6 and box[1][2] > TZ + 0.5:
+            box = ((box[0][0], box[0][1], TZ + 0.04), box[1])
         meta = ENGINE_META.get(k)
         if meta:   # a radial part (mirrored: the left one's turns about y and z flip)
             for side in (('r', 'l') if meta['mirror'] else ('r',)):

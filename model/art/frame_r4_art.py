@@ -727,7 +727,13 @@ def _gauntlet_wrio(st, variant='wrio_a'):
         hrim, hhi, hmid, hsh, hdk, hink = srim, shi_, smid, ssh, sdk, ink
         ahi, amid, ash = [_rgba(c) for c in st['ac']]
 
-    gap_k = {2, 5, 8}   # k=0..1 index (north), 2 gap, 3..4 middle, 5 gap, 6..7 ring, 8 gap, 9 pinky (south)
+    # 3-finger layout for wrio_a2: k=0..2 index (3 texels), 3 gap, 4..6 middle (3 texels), 7 gap, 8..9 pinky (2 texels)
+    if variant == 'wrio_a2':
+        gap_k = {3, 7}
+        lit_k = (0, 4, 8)
+    else:
+        gap_k = {2, 5, 8}   # k=0..1 index (north), 2 gap, 3..4 middle, 5 gap, 6..7 ring, 8 gap, 9 pinky (south)
+        lit_k = (0, 3, 6, 9)
 
     # ---- 1. INNER 5x4x5 MACHINE HAND (10 x 8 sides, 10 x 10 down) ----
     # East (back of hand + protruding knuckles, col = 9 - k: col 9 = north/index .. col 0 = south/pinky)
@@ -746,7 +752,7 @@ def _gauntlet_wrio(st, variant='wrio_a'):
         if k in gap_k:
             ie[6][c] = ie[7][c] = hink
         else:
-            lit = k in (0, 3, 6, 9)
+            lit = k in lit_k
             ie[6][c] = hhi if lit else hmid
             ie[7][c] = ahi if lit else amid
 
@@ -787,7 +793,7 @@ def _gauntlet_wrio(st, variant='wrio_a'):
             if k in gap_k:
                 _hline(idn, r, 5, 10, hink)
             else:
-                lit = k in (0, 3, 6, 9)
+                lit = k in lit_k
                 idn[r][5] = ahi if lit else amid                # copper fingertip cap facing painted hollow
                 idn[r][6] = hsh if lit else hdk
                 idn[r][7] = hmid if lit else hsh
@@ -809,6 +815,19 @@ def _gauntlet_wrio(st, variant='wrio_a'):
                         idn[r][c] = hsh                         # shaded west edge
                     else:
                         idn[r][c] = hmid if r >= 7 else hsh
+            # Re-textured machined palm-heel bumper pad (cols 0..3, south rows 0..3), aligned 1-to-1 with west & south!
+            for r in range(0, 4):
+                for c in range(0, 4):
+                    if r == 0:
+                        idn[r][c] = hmid if c >= 1 else hsh     # south heel edge (meets in_s row 7 cols 0..3!)
+                    elif c == 3:
+                        idn[r][c] = hhi if r >= 2 else hmid     # lit inner edge facing hollow col 4
+                    elif c == 0:
+                        idn[r][c] = hsh                         # west edge (meets in_w row 7 cols 6..9!)
+                    elif r == 3:
+                        idn[r][c] = hmid if c == 2 else hsh     # beveled rim facing thumb groove row 4
+                    else:
+                        idn[r][c] = hdk if (r == 1 and c == 1) else hsh   # recessed grip tread inset!
 
     # North (index-finger & thumb side, 10 x 8: col 0 = east/knuckles .. col 9 = west/palm)
     in_n = _grid(10, 8, hdk)
@@ -898,10 +917,20 @@ def _gauntlet_wrio(st, variant='wrio_a'):
                 in_s[7][c] = hdk if c <= 5 else hsh
     else:
         # 3-2-5 Wriothesley side profile (visible from behind in 3rd-person!):
-        # cols 0..2 dark palm heel | cols 3..4 deep ink hollow | cols 5..9 curled pinky (col 5 copper tip, col 9 copper knuckle)
-        _rect(in_s, 0, 1, 3, 7, hsh); _vline(in_s, 0, 1, 7, hdk)
-        _hline(in_s, 6, 0, 3, hdk); _hline(in_s, 7, 0, 3, hink)
-        _rect(in_s, 3, 2, 5, 8, hink)                           # vertical painted hollow visible from behind!
+        # cols 0..3 machined palm heel | col 4 deep ink hollow | cols 5..9 curled pinky (col 5 copper tip, col 9 copper knuckle)
+        if variant == 'wrio_a2':
+            _rect(in_s, 0, 1, 4, 8, hsh)
+            _hline(in_s, 3, 0, 4, hhi); in_s[3][0] = hmid        # crisp upper bevel below wrist cuff
+            _rect(in_s, 1, 4, 3, 6, hdk); in_s[4][1] = hmid; in_s[4][2] = amid  # recessed side plate + subtle copper pin
+            _vline(in_s, 0, 3, 8, hsh)                           # west corner matching in_w col 9!
+            _vline(in_s, 3, 3, 8, hmid); in_s[3][3] = hhi        # inner bevel facing hollow col 4
+            _hline(in_s, 6, 0, 4, hink)                          # horizontal grip groove matching in_w row 6
+            _hline(in_s, 7, 0, 4, hmid); in_s[7][0] = hsh        # lower heel bumper matching idn row 0 cols 0..3!
+            _vline(in_s, 4, 2, 8, hink)                          # crisp 1-texel hollow channel beside curled pinky
+        else:
+            _rect(in_s, 0, 1, 3, 7, hsh); _vline(in_s, 0, 1, 7, hdk)
+            _hline(in_s, 6, 0, 3, hdk); _hline(in_s, 7, 0, 3, hink)
+            _rect(in_s, 3, 2, 5, 8, hink)                        # vertical painted hollow visible from behind!
         in_s[6][5] = hmid; in_s[7][5] = ahi                     # copper fingertip (matches down col 5!)
         in_s[6][6] = hsh;  in_s[7][6] = hdk
         in_s[6][7] = hsh;  in_s[7][7] = hsh
@@ -938,11 +967,18 @@ def _gauntlet_wrio(st, variant='wrio_a'):
         for gx in (2, 5, 8):
             in_w[7][gx] = hink
     elif variant == 'wrio_a2':
-        # Thumb wrapping cleanly down the north half of west (cols 0..4, rows 1..7, matching in_n & down rows 5..9!)
-        _rect(in_w, 5, 1, 10, 6, hsh)
-        _rect(in_w, 6, 2, 9, 5, hdk); _hline(in_w, 2, 6, 9, hmid)
-        _vline(in_w, 9, 1, 6, hink)
-        _hline(in_w, 6, 5, 10, hink); _hline(in_w, 7, 5, 10, hdk)
+        # Re-textured machined palm heel (cols 6..9, rows 1..7) aligned 1-to-1 with in_s & idn!
+        _rect(in_w, 6, 1, 10, 8, hsh)
+        _hline(in_w, 1, 6, 10, hhi); in_w[1][9] = hmid          # top wrist bevel
+        _vline(in_w, 6, 1, 7, hmid); in_w[1][6] = hhi           # lit inner frame beside thumb crease col 5
+        _vline(in_w, 9, 1, 8, hsh)                              # shaded south edge meeting in_s col 0!
+        # Recessed treaded palm-grip pad (cols 7..8, rows 2..5)
+        _hline(in_w, 2, 7, 9, hdk)
+        _hline(in_w, 3, 7, 9, hmid); in_w[3][7] = hhi           # upper grip tread ridge
+        _hline(in_w, 4, 7, 9, hdk)
+        _hline(in_w, 5, 7, 9, hmid)                             # lower grip tread ridge
+        _hline(in_w, 6, 6, 10, hink)                            # horizontal heel groove matching in_s row 6!
+        _hline(in_w, 7, 6, 10, hsh); in_w[7][6] = hmid          # lower heel bumper matching idn col 0 rows 0..3!
         # Thumb body on cols 0..4 separated from palm heel by ink crease at col 5!
         _vline(in_w, 5, 1, 8, hink)
         _rect(in_w, 0, 1, 5, 8, hmid)
@@ -976,6 +1012,99 @@ def _gauntlet_wrio(st, variant='wrio_a'):
                 elif dy == 1 and h >= 3: c = shi_ if x == x0 else smid if x < x1 - 1 else ssh
                 else: c = smid if x < x1 - 1 else ssh
                 g[y][x] = c
+
+    if variant == 'wrio_a2':
+        # Lowered hand-only outer guard (6 x 4.0 x 6 -> 12 x 8, raw y 10.0..14.0):
+        # full 360° wrist cuff lowered onto the top of the hand, open top/bottom outer-layer aesthetic (up & down blank),
+        # copper rivets + n-arch dorsal piston cutout on east, and mirrored diagonal stepped cheek guards on north & south!
+        cuff_h = 3
+        W, H, D = 12, 8, 12
+        # Align ie's copper dorsal piston with the lowered cutout window (rows 3..4)
+        _rect(ie, 1, 1, 9, 5, hdk)
+        _rect(ie, 1, cuff_h, 9, cuff_h + 2, hink)
+        _hline(ie, cuff_h, 2, 8, ahi)
+        _hline(ie, cuff_h + 1, 2, 8, amid)
+
+        # East: seamless beveled cuff -> side pillars + copper rivets + n-arch framed 6x2 dorsal cutout + sculpted knuckle bar
+        oe = _grid(D, H, smid)
+        _slate_band(oe, 0, 0, D, cuff_h)
+        _hline(oe, cuff_h - 1, 3, D - 3, ink)                   # rounded-top arch border over cutout (cols 3..8)
+        oe[cuff_h - 1][1] = oe[cuff_h - 1][2] = smid            # seamless flow down left pillar
+        oe[cuff_h - 1][9] = oe[cuff_h - 1][10] = smid           # seamless flow down right pillar (matches left!)
+        oe[1][2] = oe[1][D - 3] = ahi                           # copper rivets above cutout pillars
+        _rect(oe, 3, cuff_h, D - 3, cuff_h + 2, '.')
+        _vline(oe, 2, cuff_h, cuff_h + 2, ink); _vline(oe, D - 3, cuff_h, cuff_h + 2, ink)
+        kb = cuff_h + 2
+        _hline(oe, kb, 0, D, smid)
+        _hline(oe, kb, 2, D - 2, ink)                           # bottom corners (c2,r5) & (c9,r5) + bottom bar black (n-arch!)
+        _hline(oe, kb + 1, 0, D, kbar_hi); oe[kb + 1][D - 1] = srim; oe[kb + 1][0] = kbar_mid
+        _hline(oe, kb + 2, 0, D, ink)
+        _vline(oe, 0, 0, H, ssh); _vline(oe, D - 1, 0, H, srim)
+        oe[H - 1][0] = oe[H - 1][D - 1] = ink
+
+        # North: full wrist cuff cols 0..11 + continuous stepped cheek guard (6 -> 5 -> 4 -> 3 -> 3 across r3..r7)
+        on = _grid(W, H, '.')
+        _slate_band(on, 0, 0, W, cuff_h)
+        end_cols = (6, 5, 4, 3, 3)
+        _hline(on, 2, end_cols[0] + 1, W, ink)                  # ink under open cuff overhang only
+        _hline(on, 2, 1, end_cols[0] + 1, shi_)
+        on[2][end_cols[0]] = smid
+        for idx, ry in enumerate(range(3, 8)):
+            ec = end_cols[idx]
+            for cx in range(0, ec + 1):
+                if cx == 0:
+                    on[ry][cx] = srim if ry < 7 else ink
+                elif ry == 7:
+                    on[ry][cx] = ink
+                elif cx == ec:
+                    on[ry][cx] = ink
+                elif ry == 6:
+                    on[ry][cx] = kbar_hi
+                elif ry == 5:
+                    on[ry][cx] = smid if cx == 1 else ssh
+                elif ry == 3:
+                    on[ry][cx] = shi_ if cx <= 3 else smid
+                else:
+                    on[ry][cx] = smid if cx <= 2 else ssh
+        _vline(on, 0, 0, 7, srim)                               # continuous bright srim highlight down front-outer corner (fixes c0,r2!)
+
+        # South: EXACT mirror of North (5 -> 6 -> 7 -> 8 -> 8 across r3..r7)!
+        os_ = _grid(W, H, '.')
+        _slate_band(os_, 0, 0, W, cuff_h)
+        start_cols = (5, 6, 7, 8, 8)
+        _hline(os_, 2, 0, start_cols[0], ink)                   # ink under open cuff overhang only
+        _hline(os_, 2, start_cols[0], W - 1, smid)
+        os_[2][start_cols[0]] = ssh
+        for idx, ry in enumerate(range(3, 8)):
+            sc = start_cols[idx]
+            for cx in range(sc, W):
+                if cx == W - 1:
+                    os_[ry][cx] = ssh if ry < 7 else ink
+                elif ry == 7:
+                    os_[ry][cx] = ink
+                elif cx == sc:
+                    os_[ry][cx] = ink
+                elif ry == 6:
+                    os_[ry][cx] = kbar_hi
+                elif ry == 5:
+                    os_[ry][cx] = smid if cx == W - 2 else ssh
+                elif ry == 3:
+                    os_[ry][cx] = shi_ if cx >= W - 4 else smid
+                else:
+                    os_[ry][cx] = smid if cx >= W - 3 else ssh
+        _vline(os_, W - 1, 0, 7, ssh)
+
+        # West: lowered wrist cuff band (rows 0..2), palm below open '.'
+        ow = _grid(D, H, '.')
+        _slate_band(ow, 0, 0, D, cuff_h)
+        _hline(ow, cuff_h - 1, 0, D, ink)
+
+        # Up & Down: fully transparent (true inner/outer sleeve-layer aesthetic, no 3D top cap!)
+        outer = {
+            'north': on, 'south': os_, 'east': oe, 'west': ow,
+            'up': _grid(W, D, '.'), 'down': _grid(W, D, '.'),
+        }
+        return in_hand, outer
 
     W, H, D = 12, 9, 12
 
@@ -1159,6 +1288,136 @@ def _r4_arm(st, gauntlet='default'):
     return arm_hand, arm_sock, gauntlet_outer
 
 
+def _boot_v2(st, layered=False):
+    """Universal 2x-density dark-slate + burnished-copper mechanical platform boot (matches wrio_a2 gauntlet palette!).
+    Returns (boot_inner, boot_outer_or_None).
+    - boot_inner: 5 x 4 x 5 (10x8 sides, 10x10 down, blank up) sitting at raw y 0..4 on right_leg/left_leg.
+    - boot_outer (optional): 5.5 x 3.5 x 6 (11x7 front/back, 12x7 outer east, blank inner west/up/down) sitting at
+      x = 0..5.5, y = 0.5..4.0, z = -3..3 — flush at x=0 so left & right boots NEVER overlap!
+    """
+    # Exact universal neutral dark-slate + burnished-copper palette from wrio_a2 (100% paint-safe!)
+    srim = _rgba((0x74, 0x7b, 0x82))
+    shi_ = _rgba((0x5a, 0x62, 0x68))
+    smid = _rgba((0x44, 0x4b, 0x50))
+    ssh  = _rgba((0x30, 0x36, 0x3a))
+    sdk  = _rgba((0x21, 0x25, 0x28))
+    ink  = _rgba((0x13, 0x16, 0x18))
+    ahi, amid, ash = [_rgba(c) for c in st['ac']]
+
+    def side(kind):
+        g = _grid(10, 8, ssh)
+        _hline(g, 0, 0, 10, ink)                                # crisp ankle seam meeting bare/iron/copper greave
+        _hline(g, 1, 0, 10, shi_); g[1][0] = srim; g[1][9] = smid
+        _rect(g, 0, 2, 10, 5, smid)
+        _vline(g, 0, 2, 5, shi_); _vline(g, 9, 2, 5, sdk)
+        _hline(g, 4, 0, 10, sdk)
+
+        if kind == 'north':
+            # Armored slate toe cap + riveted copper toe-bumper accent (matches gauntlet's copper knuckle accents!)
+            _rect(g, 1, 1, 9, 5, ink)
+            _rect(g, 2, 1, 8, 5, smid)
+            _hline(g, 1, 2, 8, srim)                            # lit upper toe ridge
+            _hline(g, 2, 2, 8, shi_)
+            _hline(g, 3, 2, 8, smid); g[3][2] = g[3][7] = ahi   # twin copper toe rivets
+            _hline(g, 4, 2, 8, amid); g[4][3] = g[4][4] = g[4][5] = g[4][6] = ahi  # burnished copper toe bumper bar!
+            g[1][1] = g[1][8] = ink
+        elif kind == 'south':
+            # Distinct vertical forged-iron Achilles hydraulic strut (no duplicate copper square!)
+            _rect(g, 0, 1, 10, 5, ssh)
+            _hline(g, 1, 0, 10, smid)
+            _rect(g, 3, 1, 7, 5, ink)                           # recessed vertical hydraulic channel
+            _vline(g, 4, 1, 5, srim); _vline(g, 5, 1, 5, shi_)  # twin vertical forged-steel damper rods
+            g[2][4] = g[2][5] = ssh                             # mid-rod collar band
+            g[1][2] = g[1][7] = shi_                            # heel cheek bevels
+        elif kind == 'east':
+            # Clean dark-slate ankle housing with a slender 1-texel horizontal copper hydraulic link (cols 3..6, row 2)
+            _rect(g, 0, 1, 10, 5, ssh)
+            _hline(g, 1, 0, 10, smid); g[1][0] = shi_
+            _rect(g, 2, 1, 8, 4, smid); _hline(g, 1, 2, 8, shi_); _hline(g, 3, 2, 8, ssh)
+            _rect(g, 2, 2, 8, 3, ink)                           # crisp horizontal recessed slot
+            g[2][3] = ahi; g[2][4] = ahi; g[2][5] = amid; g[2][6] = ash  # slender horizontal copper ankle rod!
+        else:
+            # Inner touching side (west): clean dark slate frame + tiny copper ankle pin
+            _rect(g, 2, 2, 8, 4, ssh)
+            g[2][4] = amid; g[2][5] = ash
+
+        # Heavy notched platform sole (rows 5..7)
+        _hline(g, 5, 0, 10, ink)
+        _rect(g, 0, 6, 10, 8, sdk)
+        _hline(g, 6, 1, 9, ssh)
+        if kind == 'south':
+            _hline(g, 7, 0, 10, ink)
+            _rect(g, 3, 7, 7, 8, smid)
+        elif kind == 'north':
+            _hline(g, 7, 0, 10, ink)
+            _rect(g, 2, 7, 8, 8, smid)
+        else:
+            for x in (0, 1, 4, 5, 8, 9):
+                g[7][x] = ink
+            for x in (2, 3, 6, 7):
+                g[7][x] = smid
+        return g
+
+    down = _grid(10, 10, ink)
+    for y in (2, 3, 6, 7):
+        _hline(down, y, 1, 9, ssh)
+    # Subtle 2-texel copper traction rivets on sole underside
+    down[7][4] = ahi; down[7][5] = amid
+    down[2][4] = amid; down[2][5] = ash
+    _rect(down, 2, 9, 8, 10, smid)
+
+    boot_in = {
+        'north': side('north'), 'south': side('south'),
+        'east': side('east'), 'west': side('west'),
+        'down': down, 'up': _grid(10, 10, '.'),
+    }
+    if not layered:
+        return boot_in, None
+
+    # Intentful 2-layer front stomper + arched heel guard outer shell (5.5 x 4.0 x 6.0 -> W=11, H=8, D=12; x=0..5.5, y=0..4, z=-3..3):
+    # Clean full-slate front stomper toe cap + 2:1 side slope wrapping seamlessly into an arched back heel bumper!
+    # west (x=0 inner seam), up, and down stay blank '.' (zero center clipping, pure open sleeve-layer aesthetic!).
+    W, H, D = 11, 8, 12
+
+    # North (clean, bold full-slate stomper toe cap, 11 x 8)
+    on = _grid(W, H, '.')
+    _hline(on, 1, 0, W, srim); on[1][W - 1] = shi_
+    _rect(on, 0, 2, W, 6, smid)
+    _hline(on, 2, 1, W - 1, shi_)
+    _hline(on, 5, 1, W - 1, ssh)
+    _vline(on, 0, 1, 6, srim); _vline(on, W - 1, 2, 6, ssh)
+    _hline(on, 6, 0, W, ink)
+    _hline(on, 7, 0, W, sdk); on[7][0] = ssh; on[7][W - 1] = ink
+
+    # East (clean full-slate 2:1 sloped stomper wrapping seamlessly into the back heel guard across r5..r7, 12 x 8!)
+    # col 11 = front toe (z=-3.0) .. col 0 = back heel (z=+3.0)
+    oe = _grid(D, H, '.')
+    oe[1][10] = srim; oe[1][11] = srim
+    oe[2][8]  = srim; oe[2][9]  = srim; oe[2][10] = shi_; oe[2][11] = srim
+    oe[3][6]  = srim; oe[3][7]  = shi_; _hline(oe, 3, 8, 11, smid); oe[3][11] = srim
+    oe[4][4]  = srim; oe[4][5]  = shi_; _hline(oe, 4, 6, 11, smid); oe[4][11] = srim
+    # Row 5: continuous bumper bar wrapping from stomper slope all the way around to the back heel (c0..c11)!
+    _hline(oe, 5, 0, 11, ssh); oe[5][0] = smid; oe[5][1] = smid; oe[5][2] = shi_; oe[5][3] = smid; oe[5][11] = srim
+    # Rows 6..7: solid heavy dark platform sole from heel to toe (c0..c11)
+    _hline(oe, 6, 0, D, ink)
+    _hline(oe, 7, 0, D, sdk); oe[7][0] = ink; oe[7][11] = ssh
+
+    # South (clean arched full-slate heel bumper guard, 11 x 8: r4 center arch c2..c8, r5..r7 full-width heel base!)
+    # Leaves upper heel (r0..r3) + copper heel pin completely visible above the arch!
+    os_ = _grid(W, H, '.')
+    _hline(os_, 4, 2, W - 2, shi_); os_[4][2] = smid; os_[4][W - 3] = smid
+    _hline(os_, 5, 0, W, smid); os_[5][0] = ssh; os_[5][W - 1] = ssh
+    _hline(os_, 5, 2, W - 2, smid)
+    _hline(os_, 6, 0, W, ink)
+    _hline(os_, 7, 0, W, sdk); os_[7][0] = ink; os_[7][W - 1] = ink
+
+    boot_out = {
+        'north': on, 'south': os_, 'east': oe, 'west': _grid(D, H, '.'),
+        'up': _grid(W, D, '.'), 'down': _grid(W, D, '.'),
+    }
+    return boot_in, boot_out
+
+
 def _r4_leg(st):
     """Sleek flush open exo-leg (R3-C's winning silhouette) with recipe-grounded metals + copper collars."""
     jhi, jmid, jsh, jdk, ink = [_rgba(c) for c in st['jt']]
@@ -1202,7 +1461,9 @@ def _r4_leg(st):
     cage = {f: face(f) for f in ('north', 'east', 'south', 'west')}
     leg_in = {f: cage[f] + boot[f] for f in ('north', 'east', 'south', 'west')}
     leg_in['up'] = _grid(10, 10, '.'); leg_in['down'] = boot['down']
-    return leg_in
+    leg_upper = {f: cage[f] for f in ('north', 'east', 'south', 'west')}
+    leg_upper['up'] = _grid(10, 10, '.'); leg_upper['down'] = _grid(10, 10, '.')
+    return leg_in, leg_upper
 
 
 def build(style, chest_x):
@@ -1210,9 +1471,12 @@ def build(style, chest_x):
     st = R4_STYLES[style]
     gauntlet = os.environ.get('GAUNTLET', 'wrio_a2')
     assert gauntlet in ('default', 'plated', 'layered', 'power_fist', 'cyber', 'wrio_a', 'wrio_b', 'wrio_c', 'wrio_a1', 'wrio_a2'), gauntlet
+    boot_mode = os.environ.get('BOOT_MODE', 'universal_layered')
+    assert boot_mode in ('legacy', 'universal_1layer', 'universal_layered'), boot_mode
     chest_out, abd_out, chest_in, abd_in, belt = _r4_torso(st, chest_x)
     arm_hand, arm_sock, gauntlet_outer = _r4_arm(st, gauntlet=gauntlet)
-    leg_in = _r4_leg(st)
+    leg_in, leg_upper = _r4_leg(st)
+    boot_in, boot_out = (None, None) if boot_mode == 'legacy' else _boot_v2(st, layered=(boot_mode == 'universal_layered'))
     shoulder = _r3_shoulder_cap(st)
     return dict(
         layered_limbs=False,
@@ -1226,7 +1490,9 @@ def build(style, chest_x):
         arm_outer=None,
         gauntlet_outer=gauntlet_outer,
         gauntlet_inner=arm_hand if gauntlet in ('layered', 'power_fist', 'wrio_a', 'wrio_b', 'wrio_c', 'wrio_a1', 'wrio_a2') else None,
+        boot_shell=boot_in,
+        boot_outer=boot_out,
         shoulder_plate=shoulder,
-        leg_shell=leg_in,
+        leg_shell=leg_upper if boot_in is not None else leg_in,
         leg_outer=None,
     )
